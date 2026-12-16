@@ -1,6 +1,5 @@
 # Render Blueprint: Node web service.
-# Database: set DATABASE_URL (and optionally PG_SCHEMA) in the dashboard to use PostgreSQL.
-# Without DATABASE_URL the app falls back to an embedded Postgres (PGlite) on the instance's disk.
+# Uses an existing Render PostgreSQL database (separate schema via PG_SCHEMA).
 services:
   - type: web
     name: creators-app
@@ -18,3 +17,10 @@ services:
         generateValue: true
       - key: OTP_DEMO
         value: "true"
+      # The workspace's free PostgreSQL instance; this app keeps its tables in its own schema.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: voxa-db
+          property: connectionString
+      - key: PG_SCHEMA
+        value: creators_app
