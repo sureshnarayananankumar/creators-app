@@ -8,6 +8,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { initDb, q, one, all } from './db.js';
+import { mountExtra, migrateExtra, addIncoming, seedExtras } from './extra.js';
 import { zonedToUtc, zonedParts, addDaysYmd, toMin, fromMin } from './time.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -268,6 +269,7 @@ app.put('/api/profile', auth, wrap(async (req, res) => {
   );
   await getAvailability(user.id);
   await seedDemoBookings(user.id);
+  await seedExtras(user.id);
   res.json({ user: publicUser(user) });
 }));
 
@@ -385,6 +387,14 @@ app.post('/api/bookings/:id/decline', auth, wrap(async (req, res) => {
   const message = String(req.body.message || '').slice(0, 300);
   const nextStatus = b.status === 'accepted' ? 'cancelled' : 'declined';
   await q('UPDATE bookings SET status=$1, decline_reason=$2, decline_message=$3 WHERE id=$4', [nextStatus, reason, message, b.id]);
+  if (message || req.body.sendLink) {
+    const t = await one('SELECT id FROM threads WHERE creator_id=$1 AND (fan_name=$2 OR lower(fan_email)=lower($3)) LIMIT 1', [req.user.id, b.fan_name, b.fan_email || '']);
+    const text = [message, req.body.sendLink ? `Pick another time here: /book/${req.user.username}` : ''].filter(Boolean).join('\n\n');
+    if (t) {
+      await q('INSERT INTO messages(thread_id, sender, body) VALUES ($1,$2,$3)', [t.id, 'creator', text]);
+      await q('UPDATE threads SET last_at=NOW() WHERE id=$1', [t.id]);
+    }
+  }
   res.json({ booking: bookingDto({ ...b, status: nextStatus }), refunded: b.price, previousStatus: b.status });
 }));
 
@@ -471,8 +481,13 @@ app.post('/api/public/:username/book', wrap(async (req, res) => {
     [user.id, String(name).trim(), handle ? `@${String(handle).replace(/^@/, '')}` : null, email, kind === 'brand' ? 'brand' : 'fan', type, opt.duration, opt.price, slot.startsAt, String(message || '').slice(0, 500), prior.n,
       new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' })],
   );
+  if (String(message || '').trim()) {
+    await addIncoming(user.id, { name: String(name).trim(), handle: b.fan_handle, email, kind: b.kind }, String(message).trim().slice(0, 500));
+  }
   res.json({ booking: bookingDto(b) });
 }));
+
+mountExtra(app, auth, wrap);
 
 app.get('/api/health', wrap(async (req, res) => { await q('SELECT 1'); res.json({ ok: true }); }));
 
@@ -489,4 +504,5 @@ app.use((err, req, res, next) => {
 });
 
 await initDb();
+await migrateExtra();
 app.listen(PORT, () => console.log(`Creators.app listening on :${PORT}`));

@@ -20,6 +20,17 @@ Full-stack implementation of the **Creator Registration & Login** and **Bookings
 - Upcoming call notifications on any dashboard page (10 minutes before, and when the call goes live).
 - Public booking page (`/book/:username`) where fans and brands pick a call type, day and slot — requests show up in the creator's dashboard.
 
+**Rest of the dashboard (all dynamic, stored in PostgreSQL)**
+- Home: live stats, requests needing a response, upcoming calls, scheduled posts, recent messages.
+- Messages: inbox with search and filters, replies, quick replies; booking-page messages and decline notes land here.
+- DM Automation: keyword → reply rules, on/off, edit/delete, a tester; rules auto-reply to incoming messages.
+- Scheduling Posts: schedule, draft, edit, duplicate, publish and delete posts; list and 7-day view; per-platform caption limits.
+- Brands & Work: deal pipeline board/list (new → negotiating → in progress → completed), barter deals, brand call requests.
+- Wallet & Earnings: available/pending balances from calls and deals, transactions, withdrawals with validation.
+- Analytics: revenue by month, requests by status, busiest days, call-type split, top fans.
+- Learn & Earn: lessons with saved progress and course rewards.
+- Sidebar badges (Messages, Brands & Work) are live counts.
+
 New creators get a few sample requests and calls so the dashboard can be explored right away.
 
 ## Run locally

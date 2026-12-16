@@ -8,8 +8,8 @@ const ShellCtx = createContext(null);
 export const useShell = () => useContext(ShellCtx);
 
 const NAV = [
-  { group: 'Overview', items: [['Home', 'home', '/dashboard'], ['Bookings', 'calendar', '/dashboard/bookings'], ['Messages', 'message', '/dashboard/messages'], ['Analytics', 'chart', '/dashboard/analytics']] },
-  { group: 'Main', items: [['Brands & Work', 'handshake', '/dashboard/brands', 3], ['DM Automation', 'bolt', '/dashboard/dm-automation'], ['Scheduling Posts', 'posts', '/dashboard/scheduling']] },
+  { group: 'Overview', items: [['Home', 'home', '/dashboard'], ['Bookings', 'calendar', '/dashboard/bookings'], ['Messages', 'message', '/dashboard/messages', 'messages'], ['Analytics', 'chart', '/dashboard/analytics']] },
+  { group: 'Main', items: [['Brands & Work', 'handshake', '/dashboard/brands', 'brands'], ['DM Automation', 'bolt', '/dashboard/dm-automation'], ['Scheduling Posts', 'posts', '/dashboard/scheduling']] },
   { group: 'More', items: [['Wallet & Earnings', 'wallet', '/dashboard/wallet'], ['Learn & Earn', 'book', '/dashboard/learn']] },
 ];
 
@@ -23,6 +23,7 @@ export default function Layout() {
   const [menu, setMenu] = useState(false);
   const guard = useRef(null); // fn(path) -> true if navigation was intercepted
   const [note, setNote] = useState(null);
+  const [badges, setBadges] = useState({});
   const dismissed = useRef(JSON.parse(sessionStorage.getItem('dismissedCalls') || '{}'));
   const snoozed = useRef({});
 
@@ -38,8 +39,9 @@ export default function Layout() {
     let stop = false;
     async function check() {
       try {
-        const d = await api('/bookings');
+        const [d, sum] = await Promise.all([api('/bookings'), api('/summary').catch(() => null)]);
         if (stop) return;
+        if (sum) setBadges(sum.badges);
         const now = Date.now();
         let found = null;
         for (const b of d.upcoming) {
@@ -95,7 +97,7 @@ export default function Layout() {
               {g.items.map(([label, icon, to, badge]) => (
                 <NavLink key={to} to={to} end={to === '/dashboard'} onClick={(e) => navClick(e, to)}
                   className={({ isActive }) => `nav-item ${isActive || (to === '/dashboard/bookings' && loc.pathname.startsWith(to)) ? 'active' : ''}`}>
-                  <Icon name={icon} size={17} />{label}{badge ? <span className="badge">{badge}</span> : null}
+                  <Icon name={icon} size={17} />{label}{badge && badges[badge] ? <span className="badge">{badges[badge] > 9 ? '9+' : badges[badge]}</span> : null}
                 </NavLink>
               ))}
             </div>

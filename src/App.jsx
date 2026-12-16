@@ -12,6 +12,13 @@ import Home from './dashboard/Home.jsx';
 import Bookings from './dashboard/Bookings.jsx';
 import Availability from './dashboard/Availability.jsx';
 import Placeholder from './dashboard/Placeholder.jsx';
+import Messages from './dashboard/Messages.jsx';
+import Analytics from './dashboard/Analytics.jsx';
+import Brands from './dashboard/Brands.jsx';
+import DmAutomation from './dashboard/DmAutomation.jsx';
+import Posts from './dashboard/Posts.jsx';
+import Wallet from './dashboard/Wallet.jsx';
+import Learn from './dashboard/Learn.jsx';
 import Icon from './components/Icon.jsx';
 
 const Ctx = createContext(null);
@@ -50,6 +57,13 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="bookings" element={<Bookings />} />
           <Route path="bookings/availability" element={<Availability />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="brands" element={<Brands />} />
+          <Route path="dm-automation" element={<DmAutomation />} />
+          <Route path="scheduling" element={<Posts />} />
+          <Route path="wallet" element={<Wallet />} />
+          <Route path="learn" element={<Learn />} />
           <Route path=":section" element={<Placeholder />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
