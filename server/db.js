@@ -12,6 +12,12 @@ export async function initDb() {
       ? false
       : { rejectUnauthorized: false };
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 5 });
+    // Optional: keep this app's tables in their own schema (e.g. when sharing a database).
+    const schema = process.env.PG_SCHEMA && /^[a-z_][a-z0-9_]*$/.test(process.env.PG_SCHEMA) ? process.env.PG_SCHEMA : null;
+    if (schema) {
+      await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+      pool.on('connect', (c) => c.query(`SET search_path TO ${schema}`));
+    }
     impl = { query: (text, params) => pool.query(text, params) };
     console.log('[db] using PostgreSQL');
   } else {

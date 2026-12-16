@@ -1,10 +1,6 @@
-# Render Blueprint: one web service (Node) + one PostgreSQL database.
-databases:
-  - name: creators-app-db
-    plan: free
-    databaseName: creators_app
-    user: creators_app
-
+# Render Blueprint: Node web service.
+# Database: set DATABASE_URL (and optionally PG_SCHEMA) in the dashboard to use PostgreSQL.
+# Without DATABASE_URL the app falls back to an embedded Postgres (PGlite) on the instance's disk.
 services:
   - type: web
     name: creators-app
@@ -18,10 +14,6 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: creators-app-db
-          property: connectionString
       - key: JWT_SECRET
         generateValue: true
       - key: OTP_DEMO
