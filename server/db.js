@@ -11,12 +11,22 @@ export async function initDb() {
     const ssl = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL) || process.env.PGSSL === 'disable'
       ? false
       : { rejectUnauthorized: false };
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 10, idleTimeoutMillis: 60000, keepAlive: true });
     // Optional: keep this app's tables in their own schema (e.g. when sharing a database).
+    // The search_path is set as a connection startup option so every pooled connection uses it.
     const schema = process.env.PG_SCHEMA && /^[a-z_][a-z0-9_]*$/.test(process.env.PG_SCHEMA) ? process.env.PG_SCHEMA : null;
+    const pool = new pg.Pool({
+      connectionString: process.env.DATABASE_URL, ssl, max: 10, idleTimeoutMillis: 60000, keepAlive: true,
+      ...(schema ? { options: `-c search_path=${schema}` } : {}),
+    });
     if (schema) {
       await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
-      pool.on('connect', (c) => c.query(`SET search_path TO ${schema}`));
+      const { rows } = await pool.query('SELECT current_schema() AS s');
+      console.log('[db] schema in use:', rows[0].s);
+      const stray = await pool.query(
+        `SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_name = ANY($1)`,
+        [['users', 'otps', 'reset_tokens', 'availability', 'bookings', 'threads', 'messages', 'automations', 'posts', 'deals', 'payouts', 'lesson_progress']],
+      );
+      console.log('[db] same-named tables in public schema:', stray.rows.map((r) => r.table_name).join(', ') || 'none');
     }
     impl = { query: (text, params) => pool.query(text, params) };
     console.log('[db] using PostgreSQL');
