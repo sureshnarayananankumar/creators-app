@@ -27,6 +27,19 @@ export async function initDb() {
         [['users', 'otps', 'reset_tokens', 'availability', 'bookings', 'threads', 'messages', 'automations', 'posts', 'deals', 'payouts', 'lesson_progress']],
       );
       console.log('[db] same-named tables in public schema:', stray.rows.map((r) => r.table_name).join(', ') || 'none');
+      // Read-only diagnostics: who owns the public tables and how many rows each schema holds.
+      if (stray.rows.length) {
+        const cols = await pool.query("SELECT string_agg(column_name, ',' ORDER BY ordinal_position) AS c FROM information_schema.columns WHERE table_schema='public' AND table_name='users'");
+        console.log('[db] public.users columns:', cols.rows[0].c);
+        for (const { table_name: t } of stray.rows) {
+          const a = await pool.query(`SELECT COUNT(*)::int AS n FROM public.${t}`);
+          const b = await pool.query(`SELECT to_regclass('${schema}.${t}') IS NOT NULL AS e`);
+          const c = b.rows[0].e ? (await pool.query(`SELECT COUNT(*)::int AS n FROM ${schema}.${t}`)).rows[0].n : '-';
+          console.log(`[db] rows ${t}: public=${a.rows[0].n} ${schema}=${c}`);
+        }
+        const others = await pool.query("SELECT string_agg(table_name, ', ') AS t FROM information_schema.tables WHERE table_schema='public'");
+        console.log('[db] all public tables:', others.rows[0].t);
+      }
     }
     impl = { query: (text, params) => pool.query(text, params) };
     console.log('[db] using PostgreSQL');
