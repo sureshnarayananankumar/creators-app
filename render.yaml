@@ -1,0 +1,28 @@
+# Render Blueprint: one web service (Node) + one PostgreSQL database.
+databases:
+  - name: creators-app-db
+    plan: free
+    databaseName: creators_app
+    user: creators_app
+
+services:
+  - type: web
+    name: creators-app
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: creators-app-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_DEMO
+        value: "true"
