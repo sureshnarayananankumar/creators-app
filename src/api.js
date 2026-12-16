@@ -1,4 +1,4 @@
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body } = {}, attempt = 0) {
   const res = await fetch(`/api${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
@@ -7,6 +7,10 @@ export async function api(path, { method = 'GET', body } = {}) {
   });
   let data = {};
   try { data = await res.json(); } catch { /* empty */ }
+  if (!res.ok && method === 'GET' && res.status >= 500 && attempt < 2) {
+    await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+    return api(path, { method, body }, attempt + 1);
+  }
   if (!res.ok) {
     const err = new Error(data.error || 'Something went wrong');
     Object.assign(err, data, { status: res.status });
