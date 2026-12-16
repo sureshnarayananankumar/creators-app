@@ -27,19 +27,10 @@ export async function initDb() {
         [['users', 'otps', 'reset_tokens', 'availability', 'bookings', 'threads', 'messages', 'automations', 'posts', 'deals', 'payouts', 'lesson_progress']],
       );
       console.log('[db] same-named tables in public schema:', stray.rows.map((r) => r.table_name).join(', ') || 'none');
-      // Read-only diagnostics: who owns the public tables and how many rows each schema holds.
-      if (stray.rows.length) {
-        const cols = await pool.query("SELECT string_agg(column_name, ',' ORDER BY ordinal_position) AS c FROM information_schema.columns WHERE table_schema='public' AND table_name='users'");
-        console.log('[db] public.users columns:', cols.rows[0].c);
-        for (const { table_name: t } of stray.rows) {
-          const a = await pool.query(`SELECT COUNT(*)::int AS n FROM public.${t}`);
-          const b = await pool.query(`SELECT to_regclass('${schema}.${t}') IS NOT NULL AS e`);
-          const c = b.rows[0].e ? (await pool.query(`SELECT COUNT(*)::int AS n FROM ${schema}.${t}`)).rows[0].n : '-';
-          console.log(`[db] rows ${t}: public=${a.rows[0].n} ${schema}=${c}`);
-        }
-        const others = await pool.query("SELECT string_agg(table_name, ', ') AS t FROM information_schema.tables WHERE table_schema='public'");
-        console.log('[db] all public tables:', others.rows[0].t);
-      }
+      // One-time fix: an early version created this app's tables in "public" on its first connection.
+      // Move them into the app schema, but only if they are clearly this app's (same columns) and the
+      // app-schema copies are empty. Other tables in "public" are never touched.
+      if (stray.rows.length) await relocateFromPublic(pool, schema, stray.rows.map((r) => r.table_name));
     }
     impl = { query: (text, params) => pool.query(text, params) };
     console.log('[db] using PostgreSQL');
@@ -118,4 +109,35 @@ async function migrate() {
     `CREATE INDEX IF NOT EXISTS bookings_creator_idx ON bookings(creator_id, starts_at)`,
   ];
   for (const s of stmts) await q(s);
+}
+
+const APP_TABLES = ['users', 'otps', 'reset_tokens', 'availability', 'bookings', 'threads', 'messages', 'automations', 'posts', 'deals', 'payouts', 'lesson_progress'];
+
+async function relocateFromPublic(pool, schema, found) {
+  const sig = await pool.query("SELECT string_agg(column_name, ',' ORDER BY column_name) AS c FROM information_schema.columns WHERE table_schema='public' AND table_name='users'");
+  const ours = ['avatar', 'created_at', 'email', 'first_name', 'id', 'last_name', 'onboarded', 'password_hash', 'phone', 'site_color', 'site_font', 'username'];
+  const cols = (sig.rows[0].c || '').split(',');
+  if (!ours.every((c) => cols.includes(c))) { console.log('[db] public.users is not this app\'s table — leaving public schema alone'); return; }
+  const toMove = APP_TABLES.filter((t) => found.includes(t));
+  for (const t of toMove) {
+    const exists = (await pool.query('SELECT to_regclass($1) IS NOT NULL AS e', [`${schema}.${t}`])).rows[0].e;
+    if (exists) {
+      const n = (await pool.query(`SELECT COUNT(*)::int AS n FROM ${schema}.${t}`)).rows[0].n;
+      if (n > 0) { console.log(`[db] ${schema}.${t} already has data — not relocating`); return; }
+    }
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Drop the empty app-schema copies (children first), then move the real tables across.
+    for (const t of [...toMove].reverse()) await client.query(`DROP TABLE IF EXISTS ${schema}.${t} CASCADE`);
+    for (const t of toMove) await client.query(`ALTER TABLE public.${t} SET SCHEMA ${schema}`);
+    await client.query('COMMIT');
+    console.log(`[db] moved ${toMove.length} app tables from public to ${schema}: ${toMove.join(', ')}`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('[db] relocation failed, rolled back:', e.message);
+  } finally {
+    client.release();
+  }
 }
