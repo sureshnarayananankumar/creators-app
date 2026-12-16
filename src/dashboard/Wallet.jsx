@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { api, inr } from '../api.js';
+import { api, cached, inr } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Empty, Field, Loading, Modal, Seg } from './ui.jsx';
 
 export default function Wallet() {
   const { toast } = useApp();
-  const [w, setW] = useState(null);
+  const [w, setW] = useState(() => cached('/wallet') ?? null);
   const [filter, setFilter] = useState('all');
   const [withdraw, setWithdraw] = useState(false);
   const load = () => api('/wallet').then(setW);

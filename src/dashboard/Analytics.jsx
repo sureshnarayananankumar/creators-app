@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { api, inr } from '../api.js';
+import { api, cached, inr } from '../api.js';
 import Icon from '../components/Icon.jsx';
 import { Loading, Seg } from './ui.jsx';
 
 export default function Analytics() {
   const [months, setMonths] = useState(6);
-  const [d, setD] = useState(null);
+  const [d, setD] = useState(() => cached('/analytics?months=6') ?? null);
   const [hover, setHover] = useState(null);
-  useEffect(() => { setD(null); api(`/analytics?months=${months}`).then(setD); }, [months]);
+  useEffect(() => { const c = cached(`/analytics?months=${months}`); if (c) setD(c); api(`/analytics?months=${months}`).then(setD); }, [months]);
   if (!d) return <Loading />;
 
   const max = Math.max(1, ...d.series.map((s) => s.calls + s.deals));

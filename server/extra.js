@@ -42,8 +42,12 @@ const ahead = (h) => new Date(Date.now() + h * 3600e3);
 
 // Sample content so a new creator can explore every section.
 const seeding = new Map();
+const seededUsers = new Set();
 export function seedExtras(userId) {
-  if (!seeding.has(userId)) seeding.set(userId, doSeed(userId).finally(() => setTimeout(() => seeding.delete(userId), 60000)));
+  if (seededUsers.has(userId)) return Promise.resolve();
+  if (!seeding.has(userId)) {
+    seeding.set(userId, doSeed(userId).then(() => { seededUsers.add(userId); }).finally(() => seeding.delete(userId)));
+  }
   return seeding.get(userId);
 }
 
@@ -142,9 +146,11 @@ const monthKey = (d) => new Date(d).toISOString().slice(0, 7);
 
 async function walletFor(userId) {
   const now = Date.now();
-  const bookings = await all("SELECT * FROM bookings WHERE creator_id=$1 AND status='accepted'", [userId]);
-  const deals = await all('SELECT * FROM deals WHERE creator_id=$1', [userId]);
-  const payouts = await all('SELECT * FROM payouts WHERE creator_id=$1 ORDER BY created_at DESC', [userId]);
+  const [bookings, deals, payouts] = await Promise.all([
+    all("SELECT * FROM bookings WHERE creator_id=$1 AND status='accepted'", [userId]),
+    all('SELECT * FROM deals WHERE creator_id=$1', [userId]),
+    all('SELECT * FROM payouts WHERE creator_id=$1 ORDER BY created_at DESC', [userId]),
+  ]);
   const done = bookings.filter((b) => new Date(b.starts_at).getTime() + b.duration * 60000 < now);
   const upcoming = bookings.filter((b) => !done.includes(b));
   const earnedCalls = done.reduce((s, b) => s + b.price, 0);
@@ -170,14 +176,16 @@ export function mountExtra(app, auth, wrap) {
   // ----- summary for sidebar badges + home -----
   app.get('/api/summary', auth, seeded(async (req, res) => {
     const uid = req.user.id;
-    const unread = await one('SELECT COALESCE(SUM(unread),0)::int AS n FROM threads WHERE creator_id=$1', [uid]);
-    const brandReq = await one("SELECT COUNT(*)::int AS n FROM bookings WHERE creator_id=$1 AND kind='brand' AND status='pending'", [uid]);
-    const newDeals = await one("SELECT COUNT(*)::int AS n FROM deals WHERE creator_id=$1 AND stage IN ('new','negotiating')", [uid]);
-    const nextPosts = await all("SELECT * FROM posts WHERE creator_id=$1 AND status='scheduled' AND scheduled_at > NOW() ORDER BY scheduled_at LIMIT 3", [uid]);
-    const recentThreads = await all(`SELECT t.*, (SELECT body FROM messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_body
-      FROM threads t WHERE creator_id=$1 ORDER BY last_at DESC LIMIT 4`, [uid]);
-    const wallet = await walletFor(uid);
-    const autos = await one('SELECT COUNT(*) FILTER (WHERE enabled)::int AS active, COALESCE(SUM(runs),0)::int AS runs FROM automations WHERE creator_id=$1', [uid]);
+    const [unread, brandReq, newDeals, nextPosts, recentThreads, wallet, autos] = await Promise.all([
+      one('SELECT COALESCE(SUM(unread),0)::int AS n FROM threads WHERE creator_id=$1', [uid]),
+      one("SELECT COUNT(*)::int AS n FROM bookings WHERE creator_id=$1 AND kind='brand' AND status='pending'", [uid]),
+      one("SELECT COUNT(*)::int AS n FROM deals WHERE creator_id=$1 AND stage IN ('new','negotiating')", [uid]),
+      all("SELECT * FROM posts WHERE creator_id=$1 AND status='scheduled' AND scheduled_at > NOW() ORDER BY scheduled_at LIMIT 3", [uid]),
+      all(`SELECT t.*, (SELECT body FROM messages m WHERE m.thread_id=t.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_body
+        FROM threads t WHERE creator_id=$1 ORDER BY last_at DESC LIMIT 4`, [uid]),
+      walletFor(uid),
+      one('SELECT COUNT(*) FILTER (WHERE enabled)::int AS active, COALESCE(SUM(runs),0)::int AS runs FROM automations WHERE creator_id=$1', [uid]),
+    ]);
     res.json({
       badges: { messages: unread.n, brands: brandReq.n + newDeals.n },
       nextPosts, recentThreads, wallet: { available: wallet.available, pending: wallet.pending }, automations: autos,
@@ -279,8 +287,10 @@ export function mountExtra(app, auth, wrap) {
   // ----- brand deals -----
   const STAGES = ['new', 'negotiating', 'active', 'completed', 'declined'];
   app.get('/api/deals', auth, seeded(async (req, res) => {
-    const deals = await all('SELECT * FROM deals WHERE creator_id=$1 ORDER BY created_at DESC', [req.user.id]);
-    const requests = await all("SELECT * FROM bookings WHERE creator_id=$1 AND kind='brand' ORDER BY starts_at", [req.user.id]);
+    const [deals, requests] = await Promise.all([
+      all('SELECT * FROM deals WHERE creator_id=$1 ORDER BY created_at DESC', [req.user.id]),
+      all("SELECT * FROM bookings WHERE creator_id=$1 AND kind='brand' ORDER BY starts_at", [req.user.id]),
+    ]);
     res.json({ deals, brandCalls: requests });
   }));
   const dealBody = (b) => ({
@@ -324,10 +334,12 @@ export function mountExtra(app, auth, wrap) {
   app.get('/api/analytics', auth, seeded(async (req, res) => {
     const uid = req.user.id;
     const range = Math.min(12, Math.max(3, parseInt(req.query.months, 10) || 6));
-    const bookings = await all('SELECT * FROM bookings WHERE creator_id=$1', [uid]);
-    const deals = await all("SELECT * FROM deals WHERE creator_id=$1 AND stage='completed'", [uid]);
-    const posts = await all('SELECT * FROM posts WHERE creator_id=$1', [uid]);
-    const autos = await one('SELECT COALESCE(SUM(runs),0)::int AS runs FROM automations WHERE creator_id=$1', [uid]);
+    const [bookings, deals, posts, autos] = await Promise.all([
+      all('SELECT * FROM bookings WHERE creator_id=$1', [uid]),
+      all("SELECT * FROM deals WHERE creator_id=$1 AND stage='completed'", [uid]),
+      all('SELECT * FROM posts WHERE creator_id=$1', [uid]),
+      one('SELECT COALESCE(SUM(runs),0)::int AS runs FROM automations WHERE creator_id=$1', [uid]),
+    ]);
     const months = [];
     const d = new Date(); d.setUTCDate(1);
     for (let i = range - 1; i >= 0; i--) { const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)); months.push(m.toISOString().slice(0, 7)); }

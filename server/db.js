@@ -11,7 +11,7 @@ export async function initDb() {
     const ssl = /localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL) || process.env.PGSSL === 'disable'
       ? false
       : { rejectUnauthorized: false };
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 5 });
+    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl, max: 10, idleTimeoutMillis: 60000, keepAlive: true });
     // Optional: keep this app's tables in their own schema (e.g. when sharing a database).
     const schema = process.env.PG_SCHEMA && /^[a-z_][a-z0-9_]*$/.test(process.env.PG_SCHEMA) ? process.env.PG_SCHEMA : null;
     if (schema) {

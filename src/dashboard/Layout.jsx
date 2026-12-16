@@ -58,9 +58,14 @@ export default function Layout() {
       } catch { /* ignore */ }
     }
     check();
-    const t = setInterval(check, 20000);
+    const t = setInterval(check, 30000);
     return () => { stop = true; clearInterval(t); };
-  }, [loc.pathname]);
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => api('/summary').then((s) => setBadges(s.badges)).catch(() => {}), 1500);
+    return () => clearTimeout(t);
+  }, [loc.pathname, loc.search]);
 
   const dismissNote = (snoozeMin) => {
     if (!note) return;

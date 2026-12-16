@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, inr, fmtDay, fmtTime } from '../api.js';
+import { api, cached, inr, fmtDay, fmtTime } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Confirm, Empty, Field, Loading, Modal, Seg } from './ui.jsx';
@@ -11,7 +11,7 @@ const BLANK = { brand: '', contact: '', deliverable: '', amount: '', barter: fal
 
 export default function Brands() {
   const { toast } = useApp();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => cached('/deals') ?? null);
   const [view, setView] = useState('board');
   const [edit, setEdit] = useState(null);
   const [del, setDel] = useState(null);

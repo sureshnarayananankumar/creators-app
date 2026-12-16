@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, cached } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Loading, Modal } from './ui.jsx';
@@ -33,7 +33,7 @@ const COURSES = [
 
 export default function Learn() {
   const { toast } = useApp();
-  const [done, setDone] = useState(null);
+  const [done, setDone] = useState(() => (cached('/learn') ? new Set(cached('/learn').completed) : null));
   const [open, setOpen] = useState(null);
   useEffect(() => { api('/learn').then((d) => setDone(new Set(d.completed))); }, []);
   if (!done) return <Loading />;

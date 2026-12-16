@@ -1,3 +1,7 @@
+const cache = new Map();
+// Last successful GET response for a path, so pages can render instantly on revisit.
+export const cached = (path) => cache.get(path);
+
 export async function api(path, { method = 'GET', body } = {}, attempt = 0) {
   const res = await fetch(`/api${path}`, {
     method,
@@ -16,6 +20,8 @@ export async function api(path, { method = 'GET', body } = {}, attempt = 0) {
     Object.assign(err, data, { status: res.status });
     throw err;
   }
+  if (method === 'GET') cache.set(path, data);
+  else cache.clear();
   return data;
 }
 

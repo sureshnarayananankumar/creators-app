@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '../api.js';
+import { api, cached } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Confirm, Empty, Field, Loading, Modal, PLATFORM, Seg, fmtDateTime, toLocalInput } from './ui.jsx';
@@ -9,7 +9,7 @@ const FORMATS = { instagram: ['post', 'reel', 'story'], youtube: ['video'], x: [
 
 export default function Posts() {
   const { toast } = useApp();
-  const [posts, setPosts] = useState(null);
+  const [posts, setPosts] = useState(() => cached('/posts')?.posts ?? null);
   const [tab, setTab] = useState('scheduled');
   const [view, setView] = useState('list');
   const [edit, setEdit] = useState(null);

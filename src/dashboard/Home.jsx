@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, inr, fmtDay, fmtTime, isToday } from '../api.js';
+import { api, cached, inr, fmtDay, fmtTime, isToday } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { BookingLinkCard } from './shared.jsx';
@@ -24,8 +24,8 @@ function Skeleton() {
 
 export default function Home() {
   const { user } = useApp();
-  const [b, setB] = useState(null);
-  const [s, setS] = useState(null);
+  const [b, setB] = useState(() => cached('/bookings') ?? null);
+  const [s, setS] = useState(() => cached('/summary') ?? null);
   const [err, setErr] = useState(false);
   useEffect(() => {
     Promise.all([api('/bookings'), api('/summary')]).then(([x, y]) => { setB(x); setS(y); }).catch(() => setErr(true));

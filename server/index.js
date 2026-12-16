@@ -323,20 +323,22 @@ app.put('/api/availability', auth, wrap(async (req, res) => {
 
 // ---------- bookings (creator) ----------
 app.get('/api/bookings', auth, wrap(async (req, res) => {
-  const rows = await all('SELECT * FROM bookings WHERE creator_id=$1 ORDER BY starts_at ASC', [req.user.id]);
+  const [rows, availNow] = await Promise.all([
+    all('SELECT * FROM bookings WHERE creator_id=$1 ORDER BY starts_at ASC', [req.user.id]),
+    getAvailability(req.user.id),
+  ]);
   const now = Date.now();
-  // Expire stale requests.
-  for (const b of rows) {
-    if (b.status === 'pending' && expiryFor(b).getTime() < now) {
-      b.status = 'expired';
-      await q("UPDATE bookings SET status='expired' WHERE id=$1", [b.id]);
-    }
+  // Expire stale requests (one statement).
+  const stale = rows.filter((b) => b.status === 'pending' && expiryFor(b).getTime() < now);
+  if (stale.length) {
+    stale.forEach((b) => { b.status = 'expired'; });
+    await q("UPDATE bookings SET status='expired' WHERE id = ANY($1::int[])", [stale.map((b) => b.id)]);
   }
   const list = rows.map(bookingDto);
   const pending = list.filter((b) => b.status === 'pending');
   const upcoming = list.filter((b) => b.status === 'accepted' && new Date(b.startsAt).getTime() + b.duration * 60000 > now);
   const past = list.filter((b) => !pending.includes(b) && !upcoming.includes(b)).reverse();
-  const tz = (await getAvailability(req.user.id)).timezone;
+  const tz = availNow.timezone;
   const nowP = zonedParts(new Date(), tz);
   const monthKey = nowP.ymd.slice(0, 7);
   const prevMonth = (() => { const [y, m] = monthKey.split('-').map(Number); const d = new Date(Date.UTC(y, m - 2, 1)); return d.toISOString().slice(0, 7); })();

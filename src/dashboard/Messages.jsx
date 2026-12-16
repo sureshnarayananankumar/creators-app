@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, cached } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Confirm, Empty, Loading, Seg, timeAgo } from './ui.jsx';
@@ -9,7 +9,7 @@ import { bookingUrl } from './shared.jsx';
 export default function Messages() {
   const { user, toast } = useApp();
   const [params, setParams] = useSearchParams();
-  const [threads, setThreads] = useState(null);
+  const [threads, setThreads] = useState(() => cached('/threads')?.threads ?? null);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(null);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, cached } from '../api.js';
 import { useApp } from '../App.jsx';
 import Icon from '../components/Icon.jsx';
 import { Confirm, Empty, Field, Loading, Modal, PLATFORM } from './ui.jsx';
@@ -8,7 +8,7 @@ const BLANK = { name: '', keywords: '', reply: '', channel: 'instagram' };
 
 export default function DmAutomation() {
   const { toast } = useApp();
-  const [list, setList] = useState(null);
+  const [list, setList] = useState(() => cached('/automations')?.automations ?? null);
   const [edit, setEdit] = useState(null);
   const [del, setDel] = useState(null);
   const [test, setTest] = useState('');
